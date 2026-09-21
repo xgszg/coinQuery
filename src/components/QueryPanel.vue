@@ -47,7 +47,7 @@
           <el-option v-for="p in REGIONS" :key="p.code" :label="p.name" :value="p.code" />
         </el-select>
         <el-tag v-if="geoLocated" size="small" type="success" effect="plain" class="geo-tag">
-          已定位：{{ geoLocated }}
+          已定位：{{ geoLocated }}{{ geoFrom ? `（${geoFrom}）` : '' }}
         </el-tag>
         <span class="tip">{{ provinceTip }}</span>
       </el-form-item>
@@ -60,10 +60,14 @@
           clearable
           :disabled="!form.provinceCode"
           style="width: 240px"
+          @change="onCityChange"
         >
           <el-option v-for="c in cityOptions" :key="c.code" :label="c.name" :value="c.code" />
         </el-select>
-        <span class="tip">城市为可选项，留空表示查询所选省份下所有城市</span>
+        <el-tag v-if="cityAutoSelected" size="small" type="success" effect="plain" class="geo-tag">
+          已自动选中
+        </el-tag>
+        <span class="tip">{{ cityTip }}</span>
       </el-form-item>
 
       <!-- 纪念币：随所选银行动态更新，支持多选 -->
@@ -165,7 +169,8 @@ import { ElMessage } from 'element-plus'
 import { BANKS, BANK_MAP } from '@/data/banks'
 import { REGIONS, getCities } from '@/data/regions'
 import { buildCoinsByBank } from '@/data/coins'
-import { fetchCoins, checkHealth, fetchGeoProvince } from '@/api/coin'
+import { matchProvinceCode, matchCityCode } from '@/utils/geoMatch'
+import { fetchCoins, checkHealth, fetchGeoProvinceSmart } from '@/api/coin'
 
 const props = defineProps({
   polling: { type: Boolean, default: false },
@@ -195,6 +200,10 @@ const coinHint = ref('')
 
 /** 自动定位到的省份名（用于展示提示标签） */
 const geoLocated = ref('')
+/** 定位来源：浏览器直连 / 后端定位（便于排查定位为何失效） */
+const geoFrom = ref('')
+/** 城市是否为定位自动选中（仅用于提示，用户改动后即失效） */
+const cityAutoSelected = ref(false)
 /** 用户是否手动改过省份——改过之后就不再被自动定位覆盖 */
 let provinceTouched = false
 
@@ -229,6 +238,13 @@ const provinceTip = computed(() => {
     return '留空仅显示各省汇总；选择省份可查看该省各网点的剩余额度'
   }
   return '留空表示查询全国范围'
+})
+
+/** 城市提示：区分「定位自动选中」与「用户未选」两种状态 */
+const cityTip = computed(() => {
+  if (!form.provinceCode) return '请先选择省份'
+  if (cityAutoSelected.value) return '已根据定位自动选中；清空则可查询该省全部城市'
+  return '城市为可选项，留空表示查询所选省份下所有城市'
 })
 
 // ------------------------------------------------------------ 币种加载
@@ -321,56 +337,53 @@ function onProvinceChange() {
   // 用户手动改过省份后，不再让自动定位覆盖它
   provinceTouched = true
   geoLocated.value = ''
+  geoFrom.value = ''
+  cityAutoSelected.value = false
   form.cityCode = ''
 }
 
-/**
- * 把定位接口返回的省份名匹配到本地的省级编码。
- *
- * 不同数据源返回的名称格式不一（「广东」「广东省」），
- * 这里统一去掉行政区后缀再比对，避免因写法差异匹配不上。
- */
-function matchProvinceCode(name) {
-  if (!name) return ''
-
-  const bare = (s) =>
-    String(s)
-      .replace(/特别行政区|自治区|壮族|回族|维吾尔|省|市|区/g, '')
-      .trim()
-
-  const target = bare(name)
-  if (!target) return ''
-
-  // 1. 完全相等
-  let hit = REGIONS.find((p) => bare(p.name) === target)
-  if (hit) return hit.code
-
-  // 2. 双向包含（应对「内蒙古」vs「内蒙古自治区」这类差异）
-  hit = REGIONS.find((p) => {
-    const b = bare(p.name)
-    return b.includes(target) || target.includes(b)
-  })
-  return hit?.code || ''
+/** 用户手动改过城市后，去掉「已自动选中」提示 */
+function onCityChange() {
+  cityAutoSelected.value = false
 }
 
-/** 自动定位所在省份并选中（失败则静默保持不选） */
+/**
+ * 自动定位所在省份并选中（失败则静默保持不选）
+ *
+ * 定位走「浏览器直连优先 + 后端代理兜底」两级链路，
+ * 因此本地开发环境（后端看到的是 127.0.0.1）同样可以定位成功。
+ */
 async function autoLocateProvince() {
   // 用户已经手动选过省份就不打扰
   if (provinceTouched || form.provinceCode) return
 
   try {
-    const geo = await fetchGeoProvince()
+    const geo = await fetchGeoProvinceSmart()
 
     // 定位过程中用户可能已经手动选了，再次确认
     if (provinceTouched || form.provinceCode) return
     if (!geo?.located || !geo.province) return
 
-    const code = matchProvinceCode(geo.province)
-    if (!code) return
+    const provCode = matchProvinceCode(geo.province)
+    if (!provCode) return
 
-    form.provinceCode = code
-    form.cityCode = ''
-    geoLocated.value = geo.city ? `${geo.province} ${geo.city}` : geo.province
+    form.provinceCode = provCode
+
+    // 城市：能明确匹配到本省城市才选中；匹配不到就保持全省查询，
+    // 宁可范围大一点，也不要把用户定位到错误的城市
+    const cityCode = matchCityCode(provCode, geo.city)
+    form.cityCode = cityCode
+    cityAutoSelected.value = !!cityCode
+
+    geoFrom.value = geo.provider === 'mir6-direct' ? '浏览器直连' : '后端定位'
+
+    if (geo.city && cityCode) {
+      geoLocated.value = `${geo.province} ${geo.city}`
+    } else if (geo.city) {
+      geoLocated.value = `${geo.province}（城市「${geo.city}」未匹配到，已按全省查询）`
+    } else {
+      geoLocated.value = geo.province
+    }
   } catch (err) {
     // 定位属于增强功能，失败不影响正常使用
     console.warn('省份自动定位失败：', err?.message || err)
@@ -397,6 +410,8 @@ function reset() {
   // 重置后重新做一次自动定位
   provinceTouched = false
   geoLocated.value = ''
+  geoFrom.value = ''
+  cityAutoSelected.value = false
   autoLocateProvince()
 }
 

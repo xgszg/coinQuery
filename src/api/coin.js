@@ -187,6 +187,74 @@ export async function fetchGeoProvince() {
   return body.data || { province: null, located: false }
 }
 
+/**
+ * 浏览器直连的 IP 归属地定位
+ * ------------------------------------------------------------------
+ * 与 fetchGeoProvince() 的区别：
+ *   - 不经后端，由浏览器直接请求公网定位服务
+ *   - 本地开发时后端看到的客户端 IP 是 127.0.0.1（内网地址无法定位），
+ *     而浏览器直连拿到的始终是真实公网出口 IP，因此本地也能定位成功
+ *   - 省掉一次后端往返，首屏选中省份更快
+ *
+ * 选型说明（实测）：
+ *   - mir6 接口返回 Access-Control-Allow-Origin: *，可跨域，且直接返回中文省市名，
+ *     与 src/data/regions.js 的命名一致，无需额外映射
+ *   - 太平洋电脑网虽快，但不返回 CORS 头，浏览器直连会被拦截，只能由后端代请求
+ *
+ * 带来的影响：用户真实 IP 会暴露给该第三方服务（后端代理方式不会）。
+ * 如需规避，可在 .env 中设置 VITE_GEO_DIRECT=false 关闭。
+ */
+const GEO_DIRECT_ENABLED = String(import.meta.env.VITE_GEO_DIRECT ?? 'true') === 'true'
+const GEO_DIRECT_URL = import.meta.env.VITE_GEO_DIRECT_URL || 'https://api.mir6.com/api/ip'
+
+/** 定位属于增强功能，超时设短，避免拖慢首屏 */
+const geoHttp = axios.create({ timeout: 4000 })
+
+export async function fetchGeoProvinceDirect() {
+  if (USE_MOCK || !GEO_DIRECT_ENABLED) return null
+
+  try {
+    const res = await geoHttp.get(GEO_DIRECT_URL, {
+      params: { type: 'json', _t: Date.now() },
+      headers: { Accept: 'application/json, text/plain, */*' }
+    })
+
+    const d = res.data?.data
+    if (!d?.province) return null
+
+    return {
+      province: d.province,
+      city: d.city || null,
+      located: true,
+      provider: 'mir6-direct',
+      reason: 'ok'
+    }
+  } catch {
+    // 被广告拦截插件拦截、网络不可达、第三方改接口等都会走到这里，
+    // 由调用方回退到后端代理，这里静默处理
+    return null
+  }
+}
+
+/**
+ * 定位省份（推荐使用）：浏览器直连优先，失败再回退后端代理。
+ *
+ * 两级链路的原因：直连最快且本地开发可用，但依赖第三方服务的 CORS 策略；
+ * 后端代理稳定可控，两者互补。
+ */
+export async function fetchGeoProvinceSmart() {
+  if (USE_MOCK) return { province: null, located: false, reason: 'mock' }
+
+  const direct = await fetchGeoProvinceDirect()
+  if (direct?.located) return direct
+
+  try {
+    return await fetchGeoProvince()
+  } catch {
+    return { province: null, located: false, reason: 'error' }
+  }
+}
+
 export function notifyError(err) {
   ElMessage.error(err?.message || '查询失败，请稍后重试')
 }
