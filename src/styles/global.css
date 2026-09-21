@@ -1,0 +1,109 @@
+:root {
+  --app-bg: #f4f6fa;
+  --brand: #c9302c;
+  --brand-soft: #fdeceb;
+  --hit: #10893e;
+  --hit-soft: #e8f7ee;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--app-bg);
+  color: #1f2430;
+  font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, Helvetica, Arial, sans-serif;
+}
+
+.app-header {
+  background: linear-gradient(120deg, #c9302c 0%, #9e211e 100%);
+  color: #fff;
+  padding: 18px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 2px 12px rgba(158, 33, 30, 0.25);
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.app-header .sub {
+  font-size: 12px;
+  opacity: 0.82;
+  margin-top: 4px;
+}
+
+.card {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 1px 8px rgba(24, 38, 66, 0.06);
+  padding: 18px 20px;
+}
+
+.card + .card {
+  margin-top: 16px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2430;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  background: var(--brand);
+  border-radius: 2px;
+}
+
+.stock-num {
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--hit);
+}
+
+.stock-zero {
+  color: #b3b8c2;
+  font-weight: 500;
+}
+
+.row-hit {
+  animation: hitFlash 1.1s ease-out 2;
+}
+
+@keyframes hitFlash {
+  0% {
+    background-color: transparent;
+  }
+  35% {
+    background-color: var(--hit-soft);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.el-table .hit-cell {
+  background: var(--hit-soft) !important;
+}
