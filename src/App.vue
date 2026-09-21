@@ -23,6 +23,7 @@
         @start="handleStart"
         @stop="handleStop"
         @clear-cache="handleClearCache"
+        @update:form="handleFormUpdate"
       />
 
       <!-- 轮询状态条 -->
@@ -137,8 +138,8 @@ const lastTickText = ref('')
 
 let clockTimer = null
 
-/** 已播报过的有货组合，避免重复提醒 */
-const announced = new Set()
+/** 命中高亮的清除定时器 */
+let hitHighlightTimer = null
 
 const availableCount = computed(() => rawList.value.filter((r) => r.remaining > 0).length)
 
@@ -213,6 +214,42 @@ watch(conditionKey, () => {
   }, 150)
 })
 
+/**
+ * 把查询面板的表单变化同步到 queryForm。
+ *
+ * 这一步是「轮询中改条件立即生效」的前提：
+ * conditionKey 由 queryForm 计算，queryForm 不更新则指纹不变，
+ * 上面的条件变更 watch 永远不会触发（此前就漏了这一环）。
+ *
+ * 注意：notifySound / notifyDesktop 不在 conditionKey 内，
+ * 因此修改它们只影响播报方式，不会触发多余的重查。
+ */
+function handleFormUpdate(data) {
+  if (!data) return
+
+  const wasDesktop = queryForm.notifyDesktop
+
+  queryForm.banks = data.banks || []
+  queryForm.provinceCode = data.provinceCode || ''
+  queryForm.cityCode = data.cityCode || ''
+  queryForm.coins = data.coins || []
+  queryForm.onlyAvailable = data.onlyAvailable !== false
+  queryForm.intervalSeconds = data.intervalSeconds || queryForm.intervalSeconds
+  queryForm.notifySound = data.notifySound !== false
+  queryForm.notifyDesktop = !!data.notifyDesktop
+
+  // 轮询途中才打开桌面通知时，需要补一次授权申请；
+  // 用 wasDesktop 判断，避免表单每次变化都重复弹权限框
+  if (!wasDesktop && queryForm.notifyDesktop) {
+    requestDesktopPermission().then((perm) => {
+      if (perm !== 'granted') {
+        queryForm.notifyDesktop = false
+        ElMessage.warning('系统通知权限未授予，已关闭桌面通知')
+      }
+    })
+  }
+}
+
 /** 组装请求参数（后端按名称匹配省市） */
 function buildParams() {
   const province = PROVINCE_MAP[queryForm.provinceCode]
@@ -282,16 +319,16 @@ async function fetchOnce(isCurrent = () => true) {
   stale.value = !!res.banks?.some((b) => b.ok && b.stale)
   dataUpdateTime.value = res.dataUpdateTime || ''
 
-  // 本轮是否有新出现的有货记录
+  // 本轮只要有货就播报，**不做去重**。
+  // 盯盘场景下「A 网点这一轮还有货」本身就是有效信息，
+  // 只报新出现的会让持续有货的网点静默，反而让人以为程序停了。
   const hits = rawList.value.filter((r) => r.remaining > 0)
-  const newHits = hits.filter((h) => !announced.has(keyOf(h)))
 
-  for (const h of newHits) announced.add(keyOf(h))
-
-  if (newHits.length) {
-    hitIds.value = newHits.map(keyOf)
-    announce(newHits)
-    setTimeout(() => {
+  if (hits.length) {
+    hitIds.value = hits.map(keyOf)
+    announce(hits)
+    clearTimeout(hitHighlightTimer)
+    hitHighlightTimer = setTimeout(() => {
       hitIds.value = []
     }, 2400)
   }
@@ -351,7 +388,8 @@ function resetResultState() {
   stale.value = false
   dataUpdateTime.value = ''
   failStreak.value = 0
-  announced.clear()
+  clearTimeout(hitHighlightTimer)
+  stopFlashTitle()
 }
 
 function handleStop() {
