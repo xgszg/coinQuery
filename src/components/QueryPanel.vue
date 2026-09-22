@@ -267,7 +267,7 @@ async function loadCoins(manual = false) {
     }
   } catch (err) {
     console.warn('获取币种列表失败', err)
-    // 接口不可用时退回本地兜底列表，保证界面仍可用
+    // 接口不可用时清空列表，只通过提示告知用户，不臆造币种
     coinsByBank.value = buildCoinsByBank([])
     coinHint.value = `获取币种列表失败：${err.message}`
   } finally {
@@ -314,9 +314,6 @@ onMounted(async () => {
     if (health?.status === 'up') {
       healthText.value = '后端已连接'
       healthType.value = 'success'
-    } else if (health?.status === 'mock') {
-      healthText.value = '模拟数据模式'
-      healthType.value = 'warning'
     }
   } catch (err) {
     healthText.value = '后端未连接'

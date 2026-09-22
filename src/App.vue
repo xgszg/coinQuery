@@ -8,9 +8,7 @@
         </div>
       </div>
       <div class="header-right">
-        <el-tag :type="USE_MOCK ? 'warning' : 'success'" effect="dark" size="small">
-          {{ USE_MOCK ? '模拟数据模式' : '实时数据模式' }}
-        </el-tag>
+        <el-tag type="success" effect="dark" size="small">实时数据模式</el-tag>
         <div class="clock">{{ nowText }}</div>
       </div>
     </header>
@@ -62,7 +60,7 @@
 
       <footer class="footer">
         <span>数据仅供参考，实际可预约额度以各银行官方渠道为准。</span>
-        <span v-if="!USE_MOCK">接口地址：{{ apiBase }}</span>
+        <span>接口地址：{{ apiBase }}</span>
       </footer>
     </main>
   </div>
@@ -84,7 +82,7 @@ import {
   flashTitle,
   stopFlashTitle
 } from '@/composables/useNotify'
-import { queryCoinStock, notifyError, USE_MOCK } from '@/api/coin'
+import { queryCoinStock, notifyError } from '@/api/coin'
 import { getCities, PROVINCE_MAP } from '@/data/regions'
 
 const apiBase = import.meta.env.VITE_API_BASE || '/coin-api'
@@ -404,10 +402,6 @@ function handleStop() {
 
 /** 清理后端缓存，强制下次回源取最新数据 */
 async function handleClearCache() {
-  if (USE_MOCK) {
-    ElMessage.info('模拟模式下无需清理缓存')
-    return
-  }
   try {
     await axios.post(`${apiBase}/api/cache/clear`)
     ElMessage.success('缓存已清理，下次查询将重新回源')

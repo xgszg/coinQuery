@@ -1,16 +1,13 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { mockQueryStock, MOCK_COINS } from './mock'
 
 /**
  * 纪念币库存查询 —— 前端接口层
  * ------------------------------------------------------------------
- * 默认请求本地后端服务（server/），由后端负责抓取与解析各银行数据。
- * VITE_USE_MOCK=true 时走内置模拟数据，便于离线演示。
+ * 全部数据来自本地后端服务（server/），由后端负责抓取与解析各银行数据源。
  * ------------------------------------------------------------------
  */
 
-const USE_MOCK = String(import.meta.env.VITE_USE_MOCK ?? 'false') === 'true'
 const BASE_URL = import.meta.env.VITE_API_BASE || '/coin-api'
 
 /**
@@ -55,16 +52,6 @@ http.interceptors.response.use(
  * @returns {Promise<{ list: Array<object>, banks: Array<object>, queryTime: string }>}
  */
 export async function queryCoinStock(params) {
-  if (USE_MOCK) {
-    const res = await mockQueryStock({
-      banks: params.banks,
-      provinceCode: params.provinceCode,
-      cityCode: params.cityCode,
-      coins: params.coins
-    })
-    return { list: res.data, banks: [], queryTime: res.queryTime }
-  }
-
   const body = await http.post('/api/coin/stock', {
     banks: params.banks || [],
     coins: params.coins || [],
@@ -130,49 +117,18 @@ function flattenResults(results) {
 
 /** 查询后端支持的可查询币种（按银行分组） */
 export async function fetchCoins() {
-  if (USE_MOCK) {
-    // 模拟模式下返回本地假币种，供离线演示
-    return {
-      banks: [
-        {
-          bankCode: 'ICBC',
-          bankLabel: '中国工商银行',
-          supported: true,
-          coins: MOCK_COINS.map((c) => ({
-            code: c.code,
-            name: c.name,
-            unit: c.unit,
-            totalRemaining: null
-          }))
-        },
-        {
-          bankCode: 'ABC',
-          bankLabel: '中国农业银行',
-          supported: true,
-          coins: MOCK_COINS.slice(0, 1).map((c) => ({
-            code: c.code,
-            name: c.name,
-            unit: c.unit,
-            totalRemaining: null
-          }))
-        }
-      ]
-    }
-  }
   const body = await http.get('/api/coins')
   return { banks: body.data || [] }
 }
 
 /** 查询后端已启用的银行 */
 export async function fetchBanks() {
-  if (USE_MOCK) return []
   const body = await http.get('/api/banks')
   return body.data || []
 }
 
 /** 后端健康检查 */
 export async function checkHealth() {
-  if (USE_MOCK) return { status: 'mock' }
   const body = await http.get('/api/health')
   return body.data
 }
@@ -182,7 +138,6 @@ export async function checkHealth() {
  * 定位失败是正常情况（内网 IP、数据源不可用），调用方需容错处理
  */
 export async function fetchGeoProvince() {
-  if (USE_MOCK) return { province: null, located: false, reason: 'mock' }
   const body = await http.get('/api/geo/province')
   return body.data || { province: null, located: false }
 }
@@ -211,7 +166,7 @@ const GEO_DIRECT_URL = import.meta.env.VITE_GEO_DIRECT_URL || 'https://api.mir6.
 const geoHttp = axios.create({ timeout: 4000 })
 
 export async function fetchGeoProvinceDirect() {
-  if (USE_MOCK || !GEO_DIRECT_ENABLED) return null
+  if (!GEO_DIRECT_ENABLED) return null
 
   try {
     const res = await geoHttp.get(GEO_DIRECT_URL, {
@@ -243,8 +198,6 @@ export async function fetchGeoProvinceDirect() {
  * 后端代理稳定可控，两者互补。
  */
 export async function fetchGeoProvinceSmart() {
-  if (USE_MOCK) return { province: null, located: false, reason: 'mock' }
-
   const direct = await fetchGeoProvinceDirect()
   if (direct?.located) return direct
 
@@ -258,5 +211,3 @@ export async function fetchGeoProvinceSmart() {
 export function notifyError(err) {
   ElMessage.error(err?.message || '查询失败，请稍后重试')
 }
-
-export { USE_MOCK }

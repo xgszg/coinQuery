@@ -524,18 +524,13 @@ if (!isCurrent()) return   // 期间条件已变更 → 丢弃本次结果
 
 ## 币种列表的来源
 
-界面上的币种**完全来自后端真实数据源**，不做本地硬编码：
+界面上的币种**完全来自后端真实数据源**，前端不做任何硬编码或本地兜底：
 
-- `src/data/coins.js` 中的 `COINS` 兜底列表默认为空数组
 - 页面加载与切换银行时调用 `GET /api/coins`，后端逐个数据源识别实际可查期次
 - 前端用 `buildCoinsByBank()` 把它整理成 `bankCode → 币种数组`，切换银行时直接取对应数组
+- 接口不可用时只提示失败并清空列表，不臆造可选币种
 
 这样设计是为了避免「界面上能选、实际查不到」的假币种。
-若确实需要离线兜底项，可在 `COINS` 中按 `bankCode` 添加，
-格式：`{ code, name, category, unit, faceValue, bankCode }`。
-
-> 模拟模式（`VITE_USE_MOCK=true`）使用 `src/api/mock.js` 中独立的 `MOCK_COINS`，
-> 与真实数据完全隔离，仅用于离线演示。
 
 ## 环境变量
 
@@ -544,7 +539,6 @@ if (!isCurrent()) return   // 期间条件已变更 → 丢弃本次结果
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `SERVER_PORT` | 3001 | 后端端口 |
-| `VITE_USE_MOCK` | false | true 时前端走内置模拟数据，可离线演示 |
 | `CACHE_TTL_MS` | 5000 | 源站数据缓存时长 |
 | `CACHE_STALE_TTL_MS` | 60000 | 源站故障时陈旧数据兜底时长 |
 | `HTTP_RETRIES` | 2 | 源站请求重试次数 |
