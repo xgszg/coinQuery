@@ -31,12 +31,21 @@
           <span class="poll-text">
             正在轮询查询，每 <b>{{ queryForm.intervalSeconds }}</b> 秒一次
           </span>
-          <el-tag size="small" type="info" effect="plain">已执行 {{ tickCount }} 次</el-tag>
+          <el-tag size="small" type="info" effect="plain"
+            >已执行 {{ tickCount }} 次</el-tag
+          >
           <el-tag v-if="lastTickAt" size="small" type="info" effect="plain">
             上次 {{ lastTickText }}
           </el-tag>
-          <el-tag v-if="loading" size="small" type="warning" effect="plain">查询中…</el-tag>
-          <el-tag v-if="failStreak >= 3" size="small" type="danger" effect="dark">
+          <el-tag v-if="loading" size="small" type="warning" effect="plain"
+            >查询中…</el-tag
+          >
+          <el-tag
+            v-if="failStreak >= 3"
+            size="small"
+            type="danger"
+            effect="dark"
+          >
             连续失败 {{ failStreak }} 次
           </el-tag>
         </div>
@@ -45,7 +54,9 @@
             当前有货 {{ availableCount }} 条
           </el-tag>
           <el-tag v-else type="info" effect="plain">暂无有货记录</el-tag>
-          <el-button size="small" type="warning" plain @click="handleStop">停止</el-button>
+          <el-button size="small" type="warning" plain @click="handleStop"
+            >停止</el-button
+          >
         </div>
       </div>
 
@@ -67,12 +78,12 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import axios from 'axios'
-import QueryPanel from '@/components/QueryPanel.vue'
-import ResultTable from '@/components/ResultTable.vue'
-import { usePolling } from '@/composables/usePolling'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
+import { ElMessage } from "element-plus";
+import axios from "axios";
+import QueryPanel from "@/components/QueryPanel.vue";
+import ResultTable from "@/components/ResultTable.vue";
+import { usePolling } from "@/composables/usePolling";
 import {
   unlockAudio,
   playBeep,
@@ -80,14 +91,14 @@ import {
   sendDesktopNotification,
   showHitNotification,
   flashTitle,
-  stopFlashTitle
-} from '@/composables/useNotify'
-import { queryCoinStock, notifyError } from '@/api/coin'
-import { getCities, PROVINCE_MAP } from '@/data/regions'
+  stopFlashTitle,
+} from "@/composables/useNotify";
+import { queryCoinStock, notifyError } from "@/api/coin";
+import { getCities, PROVINCE_MAP } from "@/data/regions";
 
-const apiBase = import.meta.env.VITE_API_BASE || '/coin-api'
+const apiBase = import.meta.env.VITE_API_BASE || "/coin-api";
 
-const panelRef = ref(null)
+const panelRef = ref(null);
 const {
   polling,
   loading,
@@ -96,19 +107,19 @@ const {
   start,
   stop,
   refetchNow,
-  setInterval: setPollingInterval
-} = usePolling()
+  setInterval: setPollingInterval,
+} = usePolling();
 
 const queryForm = reactive({
   banks: [],
-  provinceCode: '',
-  cityCode: '',
+  provinceCode: "",
+  cityCode: "",
   coins: [],
   intervalSeconds: 10,
   onlyAvailable: true,
   notifySound: true,
-  notifyDesktop: false
-})
+  notifyDesktop: false,
+});
 
 /**
  * 查询条件指纹：银行 / 省市 / 币种 / 是否过滤空结果。
@@ -120,69 +131,71 @@ const conditionKey = computed(() =>
     queryForm.provinceCode,
     queryForm.cityCode,
     queryForm.coins,
-    queryForm.onlyAvailable
-  ])
-)
+    queryForm.onlyAvailable,
+  ]),
+);
 
-const rawList = ref([])
-const hitIds = ref([])
-const bankErrors = ref([])
-const fetchedAt = ref('')
-const stale = ref(false)
-const dataUpdateTime = ref('')
-const failStreak = ref(0)
-const nowText = ref('')
-const lastTickText = ref('')
+const rawList = ref([]);
+const hitIds = ref([]);
+const bankErrors = ref([]);
+const fetchedAt = ref("");
+const stale = ref(false);
+const dataUpdateTime = ref("");
+const failStreak = ref(0);
+const nowText = ref("");
+const lastTickText = ref("");
 
-let clockTimer = null
+let clockTimer = null;
 
 /** 命中高亮的清除定时器 */
-let hitHighlightTimer = null
+let hitHighlightTimer = null;
 
-const availableCount = computed(() => rawList.value.filter((r) => r.remaining > 0).length)
+const availableCount = computed(
+  () => rawList.value.filter((r) => r.remaining > 0).length,
+);
 
 const tableRows = computed(() => {
   const list = queryForm.onlyAvailable
     ? rawList.value.filter((r) => r.remaining > 0)
-    : rawList.value
-  return [...list].sort((a, b) => b.remaining - a.remaining)
-})
+    : rawList.value;
+  return [...list].sort((a, b) => b.remaining - a.remaining);
+});
 
 function keyOf(item) {
-  return `${item.bankCode}|${item.cityName}|${item.coinCode}`
+  return `${item.bankCode}|${item.cityName}|${item.coinCode}`;
 }
 
 function updateClock() {
-  const d = new Date()
-  const p = (n) => String(n).padStart(2, '0')
-  nowText.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  nowText.value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
   if (lastTickAt.value) {
-    const s = Math.floor((Date.now() - lastTickAt.value.getTime()) / 1000)
-    lastTickText.value = s < 60 ? `${s} 秒前` : `${Math.floor(s / 60)} 分钟前`
+    const s = Math.floor((Date.now() - lastTickAt.value.getTime()) / 1000);
+    lastTickText.value = s < 60 ? `${s} 秒前` : `${Math.floor(s / 60)} 分钟前`;
   }
 }
 
 onMounted(() => {
-  updateClock()
-  clockTimer = setInterval(updateClock, 1000)
-})
+  updateClock();
+  clockTimer = setInterval(updateClock, 1000);
+});
 
 onUnmounted(() => {
-  clearInterval(clockTimer)
-  stop()
-  stopFlashTitle()
-})
+  clearInterval(clockTimer);
+  stop();
+  stopFlashTitle();
+});
 
 /** 轮询过程中用户修改间隔，只需调整计时，无需重查 */
 watch(
   () => panelRef.value?.form?.intervalSeconds,
   (sec) => {
     if (polling.value && sec) {
-      queryForm.intervalSeconds = sec
-      setPollingInterval(sec)
+      queryForm.intervalSeconds = sec;
+      setPollingInterval(sec);
     }
-  }
-)
+  },
+);
 
 /**
  * 条件变更处理：立即按新条件重查，并清空上一次的结果。
@@ -193,24 +206,24 @@ watch(
  *    为避免用「空币种」发一次无效请求，这里做 150ms 防抖合并
  *  - 走 refetchNow 而不是重新 start，可保持「已执行 N 次」的连续性
  */
-let conditionTimer = null
+let conditionTimer = null;
 
 watch(conditionKey, () => {
-  if (!polling.value) return
+  if (!polling.value) return;
 
-  clearTimeout(conditionTimer)
+  clearTimeout(conditionTimer);
 
   // 旧条件的结果立刻清空，让界面明确反映「正在按新条件查询」
-  resetResultState()
+  resetResultState();
 
   conditionTimer = setTimeout(() => {
-    conditionTimer = null
-    if (!polling.value) return
+    conditionTimer = null;
+    if (!polling.value) return;
     // 条件为空（如币种尚未加载完）时不发起无效请求
-    if (!queryForm.banks.length || !queryForm.coins.length) return
-    refetchNow(pollRunner, queryForm.intervalSeconds)
-  }, 150)
-})
+    if (!queryForm.banks.length || !queryForm.coins.length) return;
+    refetchNow(pollRunner, queryForm.intervalSeconds);
+  }, 150);
+});
 
 /**
  * 把查询面板的表单变化同步到 queryForm。
@@ -223,63 +236,65 @@ watch(conditionKey, () => {
  * 因此修改它们只影响播报方式，不会触发多余的重查。
  */
 function handleFormUpdate(data) {
-  if (!data) return
+  if (!data) return;
 
-  const wasDesktop = queryForm.notifyDesktop
+  const wasDesktop = queryForm.notifyDesktop;
 
-  queryForm.banks = data.banks || []
-  queryForm.provinceCode = data.provinceCode || ''
-  queryForm.cityCode = data.cityCode || ''
-  queryForm.coins = data.coins || []
-  queryForm.onlyAvailable = data.onlyAvailable !== false
-  queryForm.intervalSeconds = data.intervalSeconds || queryForm.intervalSeconds
-  queryForm.notifySound = data.notifySound !== false
-  queryForm.notifyDesktop = !!data.notifyDesktop
+  queryForm.banks = data.banks || [];
+  queryForm.provinceCode = data.provinceCode || "";
+  queryForm.cityCode = data.cityCode || "";
+  queryForm.coins = data.coins || [];
+  queryForm.onlyAvailable = data.onlyAvailable !== false;
+  queryForm.intervalSeconds = data.intervalSeconds || queryForm.intervalSeconds;
+  queryForm.notifySound = data.notifySound !== false;
+  queryForm.notifyDesktop = !!data.notifyDesktop;
 
   // 轮询途中才打开桌面通知时，需要补一次授权申请；
   // 用 wasDesktop 判断，避免表单每次变化都重复弹权限框
   if (!wasDesktop && queryForm.notifyDesktop) {
     requestDesktopPermission().then((perm) => {
-      if (perm !== 'granted') {
-        queryForm.notifyDesktop = false
-        ElMessage.warning('系统通知权限未授予，已关闭桌面通知')
+      if (perm !== "granted") {
+        queryForm.notifyDesktop = false;
+        ElMessage.warning("系统通知权限未授予，已关闭桌面通知");
       }
-    })
+    });
   }
 }
 
 /** 组装请求参数（后端按名称匹配省市） */
 function buildParams() {
-  const province = PROVINCE_MAP[queryForm.provinceCode]
+  const province = PROVINCE_MAP[queryForm.provinceCode];
   const cityName = queryForm.cityCode
-    ? getCities(queryForm.provinceCode).find((c) => c.code === queryForm.cityCode)?.name || ''
-    : ''
+    ? getCities(queryForm.provinceCode).find(
+        (c) => c.code === queryForm.cityCode,
+      )?.name || ""
+    : "";
 
   return {
     banks: [...queryForm.banks],
     coins: [...queryForm.coins],
-    province: province?.name || '',
+    province: province?.name || "",
     city: cityName,
     // 「仅保留有剩余库存的结果」取消勾选时，需要把剩余为 0 的记录也取回来
-    includeExhausted: !queryForm.onlyAvailable
-  }
+    includeExhausted: !queryForm.onlyAvailable,
+  };
 }
 
 /** 命中播报：提示音 + 系统通知 + 页面通知 + 标题闪烁 */
 function announce(hitItems) {
-  if (!hitItems.length) return
+  if (!hitItems.length) return;
 
-  if (queryForm.notifySound) playBeep(2)
-  flashTitle(hitItems.length)
+  if (queryForm.notifySound) playBeep(2);
+  flashTitle(hitItems.length);
 
   const sample = hitItems
     .slice(0, 6)
     .map(
       (h) =>
-        `<div style="margin:3px 0">· ${h.cityName} / ${h.coinName}：<b style="color:#10893e">${h.remaining.toLocaleString()}</b> ${h.unit}（${h.branches.length}个网点）</div>`
+        `<div style="margin:3px 0">· ${h.cityName} / ${h.coinName}：<b style="color:#10893e">${h.remaining.toLocaleString()}</b> ${h.unit}（${h.branches.length}个网点）</div>`,
     )
-    .join('')
-  showHitNotification(hitItems.length, sample)
+    .join("");
+  showHitNotification(hitItems.length, sample);
 
   if (queryForm.notifyDesktop) {
     sendDesktopNotification(
@@ -287,8 +302,8 @@ function announce(hitItems) {
       hitItems
         .slice(0, 3)
         .map((h) => `${h.cityName} ${h.coinName}：剩余${h.remaining}${h.unit}`)
-        .join('\n')
-    )
+        .join("\n"),
+    );
   }
 }
 
@@ -303,32 +318,32 @@ function announce(hitItems) {
  * @param {() => boolean} isCurrent 本次请求是否仍然有效
  */
 async function fetchOnce(isCurrent = () => true) {
-  const res = await queryCoinStock(buildParams())
+  const res = await queryCoinStock(buildParams());
 
   // 请求期间条件变了或已停止 → 本次结果已过期，直接丢弃
-  if (!isCurrent()) return
+  if (!isCurrent()) return;
 
-  failStreak.value = 0
+  failStreak.value = 0;
 
   // 直接覆盖：后端返回什么就展示什么
-  rawList.value = res.list || []
-  bankErrors.value = (res.banks || []).filter((b) => !b.ok)
-  fetchedAt.value = res.queryTime || ''
-  stale.value = !!res.banks?.some((b) => b.ok && b.stale)
-  dataUpdateTime.value = res.dataUpdateTime || ''
+  rawList.value = res.list || [];
+  bankErrors.value = (res.banks || []).filter((b) => !b.ok);
+  fetchedAt.value = res.queryTime || "";
+  stale.value = !!res.banks?.some((b) => b.ok && b.stale);
+  dataUpdateTime.value = res.dataUpdateTime || "";
 
   // 本轮只要有货就播报，**不做去重**。
   // 盯盘场景下「A 网点这一轮还有货」本身就是有效信息，
   // 只报新出现的会让持续有货的网点静默，反而让人以为程序停了。
-  const hits = rawList.value.filter((r) => r.remaining > 0)
+  const hits = rawList.value.filter((r) => r.remaining > 0);
 
   if (hits.length) {
-    hitIds.value = hits.map(keyOf)
-    announce(hits)
-    clearTimeout(hitHighlightTimer)
+    hitIds.value = hits.map(keyOf);
+    announce(hits);
+    clearTimeout(hitHighlightTimer);
     hitHighlightTimer = setTimeout(() => {
-      hitIds.value = []
-    }, 2400)
+      hitIds.value = [];
+    }, 2400);
   }
 }
 
@@ -338,75 +353,75 @@ async function fetchOnce(isCurrent = () => true) {
  */
 async function pollRunner(isCurrent = () => true) {
   try {
-    await fetchOnce(isCurrent)
+    await fetchOnce(isCurrent);
   } catch (err) {
-    if (!isCurrent()) return
-    failStreak.value += 1
-    notifyError(err)
+    if (!isCurrent()) return;
+    failStreak.value += 1;
+    notifyError(err);
   }
 }
 
 /** 开始轮询 */
 async function handleStart() {
-  const panel = panelRef.value
-  if (!panel || !panel.submitCheck()) return
+  const panel = panelRef.value;
+  if (!panel || !panel.submitCheck()) return;
 
   // 注意：必须用 getSubmitData() 而不是 panel.form。
   // panel.form 里银行字段是 bank（字符串），
   // 直接 Object.assign 会让 queryForm.banks（数组）保持初始空值，
   // 导致请求发出 banks: [] ，后端只好把两家银行都查一遍。
-  Object.assign(queryForm, panel.getSubmitData())
+  Object.assign(queryForm, panel.getSubmitData());
 
   // 音频解锁必须发生在用户点击事件内，否则自动播放策略会拦截
-  if (queryForm.notifySound) unlockAudio()
+  if (queryForm.notifySound) unlockAudio();
 
   if (queryForm.notifyDesktop) {
-    const perm = await requestDesktopPermission()
-    if (perm !== 'granted') {
-      queryForm.notifyDesktop = false
-      ElMessage.warning('系统通知权限未授予，已关闭桌面通知')
+    const perm = await requestDesktopPermission();
+    if (perm !== "granted") {
+      queryForm.notifyDesktop = false;
+      ElMessage.warning("系统通知权限未授予，已关闭桌面通知");
     }
   }
 
   // 全新一轮查询：清空旧数据与播报记录
-  resetResultState()
-  stopFlashTitle()
+  resetResultState();
+  stopFlashTitle();
 
-  ElMessage.success(`开始轮询查询，每 ${queryForm.intervalSeconds} 秒刷新一次`)
+  ElMessage.success(`开始轮询查询，每 ${queryForm.intervalSeconds} 秒刷新一次`);
 
-  start(pollRunner, queryForm.intervalSeconds)
+  start(pollRunner, queryForm.intervalSeconds);
 }
 
 /** 清空查询结果相关的所有状态 */
 function resetResultState() {
-  rawList.value = []
-  hitIds.value = []
-  bankErrors.value = []
-  fetchedAt.value = ''
-  stale.value = false
-  dataUpdateTime.value = ''
-  failStreak.value = 0
-  clearTimeout(hitHighlightTimer)
-  stopFlashTitle()
+  rawList.value = [];
+  hitIds.value = [];
+  bankErrors.value = [];
+  fetchedAt.value = "";
+  stale.value = false;
+  dataUpdateTime.value = "";
+  failStreak.value = 0;
+  clearTimeout(hitHighlightTimer);
+  stopFlashTitle();
 }
 
 function handleStop() {
   // 清掉待执行的条件变更查询，避免停止后又冒出一次请求
-  clearTimeout(conditionTimer)
-  conditionTimer = null
+  clearTimeout(conditionTimer);
+  conditionTimer = null;
 
-  stop()
-  stopFlashTitle()
-  ElMessage.info('已停止轮询')
+  stop();
+  stopFlashTitle();
+  ElMessage.info("已停止轮询");
 }
 
 /** 清理后端缓存，强制下次回源取最新数据 */
 async function handleClearCache() {
   try {
-    await axios.post(`${apiBase}/api/cache/clear`)
-    ElMessage.success('缓存已清理，下次查询将重新回源')
+    await axios.post(`${apiBase}/api/cache/clear`);
+    ElMessage.success("缓存已清理，下次查询将重新回源");
   } catch (err) {
-    ElMessage.error(err?.response?.data?.message || '清理缓存失败')
+    ElMessage.error(err?.response?.data?.message || "清理缓存失败");
   }
 }
 </script>
@@ -425,7 +440,7 @@ async function handleClearCache() {
 }
 
 .clock {
-  font-family: 'Consolas', monospace;
+  font-family: "Consolas", monospace;
   font-size: 13px;
   opacity: 0.9;
 }
