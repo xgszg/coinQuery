@@ -2,8 +2,18 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const rootDir = path.resolve(__dirname, '..')
+let moduleDir
+try {
+  moduleDir = path.dirname(fileURLToPath(import.meta.url))
+} catch {
+  // pkg 将 ESM 转译为字节码时 import.meta.url 可能不可用
+  moduleDir = process.cwd()
+}
+// 独立 exe（pkg 快照）下 import.meta.url 指向虚拟路径，无法定位真实资源，
+// 因此允许通过 APP_ROOT_DIR 显式指定资源根目录；普通运行不受影响。
+const rootDir = process.env.APP_ROOT_DIR
+  ? path.resolve(process.env.APP_ROOT_DIR)
+  : path.resolve(moduleDir, '..')
 
 // 依次加载：项目根 .env -> 根 .env.local（后者覆盖前者）
 dotenv.config({ path: path.join(rootDir, '.env') })
@@ -27,7 +37,9 @@ export const config = {
     host: process.env.SERVER_HOST || '127.0.0.1',
     // 生产模式下由后端直接托管前端构建产物
     serveStatic: toBool(process.env.SERVER_SERVE_STATIC, false),
-    staticDir: path.join(rootDir, 'dist')
+    staticDir: process.env.APP_STATIC_DIR
+      ? path.resolve(process.env.APP_STATIC_DIR)
+      : path.join(rootDir, 'dist')
   },
 
   cors: {

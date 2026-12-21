@@ -1,5 +1,6 @@
 import express from 'express'
 import path from 'node:path'
+import { exec } from 'node:child_process'
 import { config } from './config.js'
 import { getEnabledBanks, listAllCoins, queryAllBanks, getAdapter } from './adapters/index.js'
 import { extractClientIp, locateByIp, clearGeoCache } from './utils/geo.js'
@@ -27,6 +28,19 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization')
 
   if (req.method === 'OPTIONS') return res.sendStatus(204)
+  next()
+})
+
+/**
+ * 生产模式（后端直接托管 dist）下，前端请求前缀为 /coin-api。
+ * 这里与开发环境 Vite 代理保持一致：去掉前缀后交给下面的 /api 路由处理。
+ */
+app.use((req, res, next) => {
+  if (req.url === '/coin-api') {
+    req.url = '/'
+  } else if (req.url.startsWith('/coin-api/')) {
+    req.url = req.url.slice('/coin-api'.length)
+  }
   next()
 })
 
@@ -204,4 +218,11 @@ app.listen(port, host, () => {
   console.log(`纪念币查询服务已启动: http://${host}:${port}`)
   console.log(`  缓存 TTL: ${config.cache.ttlMs}ms`)
   console.log(`  银行数据源: ${banks}`)
+
+  // 独立 exe 模式下自动打开浏览器（可通过 OPEN_BROWSER=false 关闭）
+  if (String(process.env.OPEN_BROWSER || '').toLowerCase() === 'true') {
+    const openUrl = `http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`
+    // Windows 下用 start 打开默认浏览器；cmd 内置命令需经 cmd /c
+    exec(`cmd /c start "" "${openUrl}"`, () => {})
+  }
 })

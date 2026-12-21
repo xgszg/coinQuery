@@ -10,7 +10,22 @@
     "dev:server": "node server/index.js",
     "start": "npm run dev",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:exe": "node scripts/build-exe.mjs"
+  },
+  "pkg": {
+    "scripts": [
+      "exe-entry.cjs",
+      "server.bundle.cjs"
+    ],
+    "assets": [
+      "dist/**/*",
+      ".env"
+    ],
+    "targets": [
+      "node22-win-x64"
+    ],
+    "outputPath": "release"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",
@@ -23,7 +38,9 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
+    "@yao-pkg/pkg": "^6.26.3",
     "concurrently": "^9.2.4",
+    "esbuild": "^0.28.2",
     "vite": "^5.4.8"
   }
 }
